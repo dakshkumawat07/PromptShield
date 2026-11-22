@@ -5,7 +5,7 @@ import sys
 from collections.abc import Callable, Sequence
 
 from promptshield import __version__
-from promptshield.attacks.loader import RuleError, load_attacks
+from promptshield.attacks.loader import RuleError, load_rules
 from promptshield.models import Finding
 from promptshield.reports.summary import format_summary, summarize
 from promptshield.runner import run_attacks
@@ -30,7 +30,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     run = subparsers.add_parser("run", help="Run attacks against a target.")
-    run.add_argument("--rules", required=True, help="Path to a JSON attack rule file.")
+    run.add_argument("--rules", required=True, help="Path to a JSON rule file, or a folder of rule files.")
     run.add_argument(
         "--target",
         choices=sorted(TARGETS),
@@ -61,7 +61,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
     try:
-        attacks = load_attacks(args.rules)
+        attacks = load_rules(args.rules)
     except (OSError, RuleError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

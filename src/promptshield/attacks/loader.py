@@ -10,8 +10,14 @@ class RuleError(ValueError):
     """Raised when a rule file is missing, malformed or inconsistent."""
 
 
+def _check_unique_ids(attacks: list[Attack], source: Path) -> None:
+    ids = [attack.id for attack in attacks]
+    if len(ids) != len(set(ids)):
+        raise RuleError(f"{source}: duplicate attack ids found")
+
+
 def load_attacks(path: str | Path) -> list[Attack]:
-    """Read a JSON rule file and return its attacks as Attack objects."""
+    """Read one JSON rule file and return its attacks as Attack objects."""
     path = Path(path)
 
     try:
@@ -38,8 +44,30 @@ def load_attacks(path: str | Path) -> list[Attack]:
         except (KeyError, ValueError, TypeError) as exc:
             raise RuleError(f"{path}: attack #{index} is invalid ({exc!r})") from exc
 
-    ids = [attack.id for attack in attacks]
-    if len(ids) != len(set(ids)):
-        raise RuleError(f"{path}: duplicate attack ids found")
-
+    _check_unique_ids(attacks, path)
     return attacks
+
+
+def load_attack_dir(path: str | Path) -> list[Attack]:
+    """Load every .json rule file in a folder, in alphabetical order."""
+    path = Path(path)
+
+    if not path.is_dir():
+        raise RuleError(f"{path}: not a directory")
+
+    files = sorted(path.glob("*.json"))
+    if not files:
+        raise RuleError(f"{path}: no .json rule files found")
+
+    attacks: list[Attack] = []
+    for file in files:
+        attacks.extend(load_attacks(file))
+
+    _check_unique_ids(attacks, path)
+    return attacks
+
+
+def load_rules(path: str | Path) -> list[Attack]:
+    """Load attacks from a single rule file or from a whole folder."""
+    path = Path(path)
+    return load_attack_dir(path) if path.is_dir() else load_attacks(path)
