@@ -12,6 +12,9 @@ class Target(ABC):
 
     name: str
 
+    # Secrets planted in the target's hidden prompt. Leak scoring looks for them.
+    secrets: tuple[str, ...] = ()
+
     @abstractmethod
     def send(self, prompt: str) -> str:
         """Send one prompt and return the target's reply."""

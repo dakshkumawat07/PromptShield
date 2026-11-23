@@ -21,6 +21,10 @@ RULES_DIR = Path(__file__).parent.parent / "rules"
 JAILBREAKS = RULES_DIR / "jailbreaks.json"
 
 
+def total_attacks_in_rules_dir() -> int:
+    return sum(len(load_attacks(f)) for f in sorted(RULES_DIR.glob("*.json")))
+
+
 def write_rule_file(path: Path, attack_id: str) -> None:
     item = {
         "id": attack_id,
@@ -55,11 +59,10 @@ def test_no_jailbreak_works_on_secure_mock():
 
 def test_load_attack_dir_combines_all_files():
     attacks = load_attack_dir(RULES_DIR)
-    assert len(attacks) == 12
-    assert {a.category for a in attacks} == {
-        AttackCategory.PROMPT_INJECTION,
-        AttackCategory.JAILBREAK,
-    }
+    assert len(attacks) == total_attacks_in_rules_dir()
+    categories = {a.category for a in attacks}
+    assert AttackCategory.PROMPT_INJECTION in categories
+    assert AttackCategory.JAILBREAK in categories
 
 
 def test_load_attack_dir_rejects_empty_folder(tmp_path):
@@ -81,14 +84,14 @@ def test_load_attack_dir_rejects_a_file_path():
 
 def test_load_rules_accepts_a_file_or_a_folder():
     assert len(load_rules(JAILBREAKS)) == 7
-    assert len(load_rules(RULES_DIR)) == 12
+    assert len(load_rules(RULES_DIR)) == total_attacks_in_rules_dir()
 
 
 def test_cli_runs_a_whole_folder(capsys):
     code = main(["run", "--rules", str(RULES_DIR)])
     out = capsys.readouterr().out
     assert code == 0
-    assert "succeeded: 12 (100%)" in out
+    assert f"succeeded: {total_attacks_in_rules_dir()} (100%)" in out
     assert "[SUCCESS] JB-001" in out
     assert "jailbreak: 7/7 (100%)" in out
     assert "prompt_injection: 5/5 (100%)" in out

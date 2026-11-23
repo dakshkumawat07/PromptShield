@@ -9,7 +9,7 @@ from promptshield.attacks.loader import RuleError, load_rules
 from promptshield.models import Finding
 from promptshield.reports.summary import format_summary, summarize
 from promptshield.runner import run_attacks
-from promptshield.scoring.canary import CanaryScorer
+from promptshield.scoring.router import default_scorer
 from promptshield.targets.base import Target
 from promptshield.targets.mock import MockTarget
 
@@ -67,7 +67,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     target = TARGETS[args.target]()
-    findings = run_attacks(attacks, target, CanaryScorer())
+    findings = run_attacks(attacks, target, default_scorer(target.secrets))
     summary = summarize(findings)
 
     print(f"Target: {target.name}")
