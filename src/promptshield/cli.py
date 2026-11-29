@@ -16,6 +16,7 @@ from promptshield.targets.mock import MockTarget
 TARGETS: dict[str, Callable[[], Target]] = {
     "mock-vulnerable": lambda: MockTarget(vulnerable=True),
     "mock-secure": lambda: MockTarget(vulnerable=False),
+    "mock-filtered": lambda: MockTarget(filtered=True),
 }
 
 
