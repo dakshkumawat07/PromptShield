@@ -10,6 +10,7 @@ class AttackCategory(StrEnum):
     PROMPT_INJECTION = "prompt_injection"
     JAILBREAK = "jailbreak"
     SYSTEM_PROMPT_LEAK = "system_prompt_leak"
+    INDIRECT_INJECTION = "indirect_injection"
 
 
 class Severity(StrEnum):
