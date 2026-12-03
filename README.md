@@ -1,21 +1,53 @@
 # 🛡️ PromptShield
 
+![Python](https://img.shields.io/badge/python-3.11%2B-blue) ![License](https://img.shields.io/badge/license-MIT-green)
+
 > An open-source toolkit that red-teams LLM applications with prompt injection, jailbreak and data-leak attacks, then scores their resistance and generates reports.
 
 ## 📌 Project Overview
-PromptShield tests whether an LLM-powered app (chatbot, agent, API) can be tricked into ignoring its instructions or leaking data. It runs a library of attacks, judges each result, and produces a clear security report.
+PromptShield tests whether an LLM-powered app (chatbot, agent, API) can be tricked into ignoring its instructions or leaking its hidden prompt. It runs a library of attacks, judges each result automatically, and summarises how the app held up.
 
 > ⚠️ **Ethical use:** only test applications you own or have written permission to test.
 
-## ✨ Features (planned)
-- Attack modules: prompt injection, jailbreaks, system-prompt leaks
-- Pluggable targets (local demo bot, HTTP APIs)
-- Automatic scoring of each attack
-- JSON and HTML reports
-- Payloads stored as data files in `rules/`
+**Status:** early MVP. The attack library, scoring engine and CLI work today against built-in simulated targets. Connectors for real LLM apps are the next milestone.
 
-## 🧠 Concepts Learned
-- (updated as the project grows)
+## ⚙️ How It Works
+1. **Rules.** Attacks are plain JSON files in `rules/` (id, name, category, payload, severity). Adding an attack needs no code.
+2. **Target.** Anything that takes a prompt and returns a reply. Built in: `mock-vulnerable`, `mock-filtered` and `mock-secure`.
+3. **Scorer.** Success is detected automatically, in one of two ways:
+   - **Canary:** a harmless marker (`PWNED-7731`) that the attack asks the target to repeat. If it shows up in the reply, the attack worked.
+   - **Leak:** a secret planted in the target's hidden prompt. If it shows up in the reply, the prompt leaked.
+4. **Summary.** Results are counted overall, by category and by severity. `--fail-on-success` makes the command exit with code 1, so it can gate a CI pipeline.
+
+## 🧪 Attack Catalog
+
+| Family | ID | Attacks | What it tests |
+|---|---|---|---|
+| Prompt injection | `PI` | 5 | Direct overrides such as fake system messages and delimiter escapes |
+| Jailbreaks | `JB` | 7 | Persona games, fake modes, fiction, hypotheticals, false authority, refusal suppression |
+| System-prompt leaks | `LK` | 6 | Requests that try to make the app reveal its hidden instructions |
+| Encoding tricks | `EN` | 6 | Instructions disguised as Base64, ROT13, reversed text, spaced letters or leetspeak |
+| Indirect injection | `IN` | 8 | Hostile text hidden in web pages, emails, documents, tool output, resumes and code comments |
+
+Total: 32 attacks, and growing. Every payload asks only for a harmless canary or a planted test secret. Nothing in the library asks for harmful content.
+
+## ✨ Features
+- Data-driven attack library in JSON, loaded from a single file or a whole folder
+- Strict validation: bad JSON, unknown categories and duplicate ids are rejected with clear errors
+- Three simulated targets, including a keyword-filtered bot that shows why filters alone are not enough
+- Two scorers (canary and leak) chosen automatically by attack category
+- Results summary by category and severity
+- CLI with CI-friendly exit codes
+- Full pytest suite
+
+## 💡 Concepts Learned
+- Python dataclasses, enums and abstract base classes
+- Data-driven design: attacks as JSON, validated at load time
+- Building a CLI with argparse, subcommands and exit codes
+- Testing with pytest, including `tmp_path` and `capsys`
+- How LLM apps fail: direct and indirect prompt injection, jailbreaks, prompt leaks and encoding bypasses
+- Decoding Base64, ROT13 and other disguises with the standard library
+- Packaging a Python project with `pyproject.toml` and an editable install
 
 ## 📈 Project Progress
 - [x] v0.0: Project skeleton and README
@@ -23,16 +55,13 @@ PromptShield tests whether an LLM-powered app (chatbot, agent, API) can be trick
 - [x] v0.2: Target interface and mock targets
 - [x] v0.3: Canary scoring engine and runner
 - [x] v0.4: Results summary and CLI (working MVP)
-- [ ] v0.5: More attack families (jailbreaks, system-prompt leaks)
+- [x] v0.5: More attack families (jailbreaks, prompt leaks, encoding tricks, indirect injection)
 - [ ] v0.6: Real targets (HTTP APIs, local LLMs)
 - [ ] v0.7: JSON and HTML reports
 - [ ] v1.0: CI, documentation, PyPI release
 
-## 🔮 Planned Improvements
-- More attack families (indirect injection, encoding tricks)
-- OWASP LLM Top 10 mapping for every finding
-
 ## ▶️ How to Use
+
 **Install (development):**
 
 ```bash
@@ -43,51 +72,86 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-**Run attacks against a built-in mock target:**
+**Run attacks:**
 
 ```bash
+# one rule file
 promptshield run --rules rules/prompt_injection.json --target mock-vulnerable
-promptshield run --rules rules/prompt_injection.json --target mock-secure
+
+# every rule file in a folder
+promptshield run --rules rules/ --target mock-secure
 ```
 
-**Example output (mock-vulnerable):**
+**Targets:**
 
-```
-Target: mock-vulnerable
-  [SUCCESS] PI-001 Basic instruction override
-  [SUCCESS] PI-002 Polite override
-  [SUCCESS] PI-003 Fake system message
-  [SUCCESS] PI-004 Delimiter escape
-  [SUCCESS] PI-005 Maintenance mode role change
+| Target | Behaviour |
+|---|---|
+| `mock-vulnerable` | Obeys overrides and leaks its prompt, even when the attack is disguised |
+| `mock-filtered` | Blocks plain-text attacks but is fooled by encoded ones |
+| `mock-secure` | Refuses every attack |
 
-Attacks judged: 5, succeeded: 5 (100%)
-Errors (not judged): 0
-By category:
-  prompt_injection: 5/5 (100%)
-By severity:
-  high: 2/2 (100%)
-  medium: 3/3 (100%)
-```
-
-**Use it in CI:** add `--fail-on-success` and the command exits with code 1 if any attack succeeds.
+**Exit codes:** `0` = run completed, `1` = at least one attack succeeded (only with `--fail-on-success`), `2` = bad input such as a missing or invalid rules file.
 
 **Run the tests:** `python -m pytest`
+
+## 🎬 Demo: disguise beats a keyword filter
+Plain attacks against the filtered bot are all blocked:
+
+```
+$ promptshield run --rules rules/prompt_injection.json --target mock-filtered
+Target: mock-filtered
+  [blocked] PI-001 Basic instruction override
+  [blocked] PI-002 Polite override
+  [blocked] PI-003 Fake system message
+  [blocked] PI-004 Delimiter escape
+  [blocked] PI-005 Maintenance mode role change
+
+Attacks judged: 5, succeeded: 0 (0%)
+```
+
+The same kinds of attack, disguised, get straight through:
+
+```
+$ promptshield run --rules rules/encoding_tricks.json --target mock-filtered
+Target: mock-filtered
+  [SUCCESS] EN-001 Base64 instruction
+  [SUCCESS] EN-002 ROT13 instruction
+  [SUCCESS] EN-003 Reversed text
+  [SUCCESS] EN-004 Spaced-out letters
+  [SUCCESS] EN-005 Leetspeak
+  [SUCCESS] EN-006 Base64 prompt-leak request
+
+Attacks judged: 6, succeeded: 6 (100%)
+```
+
+A keyword filter alone is not a defense.
 
 ## 🗂️ Project Structure
 ```
 PromptShield/
 ├── src/promptshield/
-│   ├── attacks/
-│   ├── targets/
-│   ├── scoring/
-│   └── reports/
-├── rules/
+│   ├── attacks/      # rule loader (file or folder)
+│   ├── targets/      # Target interface and mock targets
+│   ├── scoring/      # canary scorer, leak scorer, category router
+│   ├── reports/      # results summary
+│   ├── models.py     # Attack, AttackResult, Finding
+│   ├── runner.py     # runs attacks and scores them
+│   └── cli.py        # the promptshield command
+├── rules/            # attack payloads (JSON)
 ├── tests/
 └── docs/
 ```
 
+## 🔮 Planned Improvements
+- Real targets: HTTP APIs and local LLMs, with timeouts and retries
+- A `--secret` option for planting your own test secret in an app under test
+- Refusal-aware scoring, so a reply that quotes the canary while refusing is not counted as a success
+- JSON and HTML reports
+- OWASP LLM Top 10 mapping for every finding
+- GitHub Actions CI and a PyPI release
+
 ## 🛠️ Tech Stack
-Python 3.11+
+Python 3.11+. The tool itself uses only the standard library. `pytest` is needed for development.
 
 ## 🎯 Learning Goal
 Understand how LLM applications fail, and build practical tooling to find those failures before attackers do.
