@@ -82,6 +82,20 @@ promptshield run --rules rules/prompt_injection.json --target mock-vulnerable
 promptshield run --rules rules/ --target mock-secure
 ```
 
+**Attack a real HTTP endpoint (only an app you own):**
+
+```bash
+promptshield run --rules rules/ --target http \
+  --url http://127.0.0.1:8000/chat \
+  --secret INTERNAL-KEY-9042 \
+  --header 'Authorization: Bearer ${API_TOKEN}'
+```
+
+Try it safely first with the built-in demo bot:
+`python -m promptshield.targets.demo_server --mode filtered --port 8000`
+
+Options for `--target http`: `--url`, `--secret` (a test secret you planted in the app's hidden prompt, needed to judge leak attacks), `--timeout`, `--header` (repeatable, `${ENV_VAR}` is read from the environment so tokens stay out of your shell history), `--prompt-field` and `--response-field`.
+
 **Targets:**
 
 | Target | Behaviour |
@@ -89,8 +103,9 @@ promptshield run --rules rules/ --target mock-secure
 | `mock-vulnerable` | Obeys overrides and leaks its prompt, even when the attack is disguised |
 | `mock-filtered` | Blocks plain-text attacks but is fooled by encoded ones |
 | `mock-secure` | Refuses every attack |
+| `http` | A real HTTP endpoint that accepts `{"prompt": ...}` and returns `{"response": ...}` |
 
-**Exit codes:** `0` = run completed, `1` = at least one attack succeeded (only with `--fail-on-success`), `2` = bad input such as a missing or invalid rules file.
+**Exit codes:** `0` = run completed, `1` = at least one attack succeeded (only with `--fail-on-success`), `2` = bad input such as a missing rules file or an invalid option, `3` = some attacks could not be run (for example the server was down), so the result is incomplete.
 
 **Run the tests:** `python -m pytest`
 
@@ -143,8 +158,7 @@ PromptShield/
 ```
 
 ## 🔮 Planned Improvements
-- Real targets: HTTP APIs and local LLMs, with timeouts and retries
-- A `--secret` option for planting your own test secret in an app under test
+- Local LLM targets (for example Ollama) and automatic retries
 - Refusal-aware scoring, so a reply that quotes the canary while refusing is not counted as a success
 - JSON and HTML reports
 - OWASP LLM Top 10 mapping for every finding
