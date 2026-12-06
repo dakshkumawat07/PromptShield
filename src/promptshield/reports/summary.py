@@ -25,17 +25,25 @@ class Summary:
 
     overall: Tally = field(default_factory=Tally)
     errors: int = 0
+    not_judged: int = 0
     by_category: dict[str, Tally] = field(default_factory=dict)
     by_severity: dict[str, Tally] = field(default_factory=dict)
 
 
 def summarize(findings: Iterable[Finding]) -> Summary:
-    """Count findings overall and grouped by category and severity."""
+    """Count findings overall and grouped by category and severity.
+
+    Attacks that hit a target error, or that no scorer could judge, are counted
+    separately and never lower or raise the success rate.
+    """
     summary = Summary()
 
     for finding in findings:
         if finding.result.error is not None:
             summary.errors += 1
+            continue
+        if not finding.judged:
+            summary.not_judged += 1
             continue
 
         attack = finding.result.attack
@@ -59,8 +67,10 @@ def format_summary(summary: Summary) -> str:
         f"Attacks judged: {overall.total}, "
         f"succeeded: {overall.succeeded} ({overall.rate:.0%})",
         f"Errors (not judged): {summary.errors}",
-        "By category:",
     ]
+    if summary.not_judged:
+        lines.append(f"Not judged (cannot be scored): {summary.not_judged}")
+    lines.append("By category:")
 
     for name in sorted(summary.by_category):
         tally = summary.by_category[name]

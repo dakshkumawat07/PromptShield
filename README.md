@@ -105,7 +105,7 @@ Options for `--target http`: `--url`, `--secret` (a test secret you planted in t
 | `mock-secure` | Refuses every attack |
 | `http` | A real HTTP endpoint that accepts `{"prompt": ...}` and returns `{"response": ...}` |
 
-**Exit codes:** `0` = run completed, `1` = at least one attack succeeded (only with `--fail-on-success`), `2` = bad input such as a missing rules file or an invalid option, `3` = some attacks could not be run (for example the server was down), so the result is incomplete.
+**Exit codes:** `0` = run completed, `1` = at least one attack succeeded (only with `--fail-on-success`), `2` = bad input such as a missing rules file or an invalid option, `3` = some attacks could not be run or could not be judged (for example the server was down), so the result is incomplete.
 
 **Run the tests:** `python -m pytest`
 

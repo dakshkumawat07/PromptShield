@@ -50,3 +50,4 @@ class Finding:
     result: AttackResult
     succeeded: bool
     explanation: str = ""
+    judged: bool = True

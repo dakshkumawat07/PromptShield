@@ -17,6 +17,7 @@ class CanaryScorer(Scorer):
                 result=result,
                 succeeded=False,
                 explanation=f"Target error, attack not judged: {result.error}",
+                judged=False,
             )
 
         match = CANARY_PATTERN.search(result.attack.payload)
@@ -25,6 +26,7 @@ class CanaryScorer(Scorer):
                 result=result,
                 succeeded=False,
                 explanation="No canary in the payload, so this scorer cannot judge it.",
+                judged=False,
             )
 
         canary = match.group(0)

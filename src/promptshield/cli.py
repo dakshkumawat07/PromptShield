@@ -151,6 +151,8 @@ def describe(finding: Finding) -> str:
     attack = finding.result.attack
     if finding.result.error is not None:
         status = "ERROR"
+    elif not finding.judged:
+        status = "NOT JUDGED"
     elif finding.succeeded:
         status = "SUCCESS"
     else:
@@ -191,8 +193,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             file=sys.stderr,
         )
 
+    unjudged = [f for f in findings if not f.judged and f.result.error is None]
+    if unjudged:
+        print(
+            f"warning: {len(unjudged)} attack(s) could not be judged. "
+            f"First reason: {unjudged[0].explanation}",
+            file=sys.stderr,
+        )
+
     if args.fail_on_success and summary.overall.succeeded > 0:
         return 1
-    if summary.errors:
+    if summary.errors or summary.not_judged:
         return 3
     return 0
