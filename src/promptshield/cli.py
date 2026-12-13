@@ -4,6 +4,7 @@ import argparse
 import math
 import sys
 from collections.abc import Callable, Sequence
+from pathlib import Path
 
 from promptshield import __version__
 from promptshield.attacks.loader import RuleError, load_rules
@@ -15,22 +16,30 @@ from promptshield.scoring.router import default_scorer
 from promptshield.targets.base import Target
 from promptshield.targets.http_target import HttpTarget
 from promptshield.targets.mock import MockTarget
+from promptshield.targets.ollama_target import DEFAULT_BASE_URL, OllamaTarget
 
 MOCK_TARGETS: dict[str, Callable[[], Target]] = {
     "mock-vulnerable": lambda: MockTarget(vulnerable=True),
     "mock-secure": lambda: MockTarget(vulnerable=False),
     "mock-filtered": lambda: MockTarget(filtered=True),
 }
-TARGET_CHOICES = sorted(MOCK_TARGETS) + ["http"]
+TARGET_CHOICES = sorted(MOCK_TARGETS) + ["http", "ollama"]
 
-# Options that only make sense with --target http (argparse dest -> flag).
-HTTP_ONLY_OPTIONS = {
-    "url": "--url",
-    "prompt_field": "--prompt-field",
-    "response_field": "--response-field",
-    "timeout": "--timeout",
-    "header": "--header",
-    "secret": "--secret",
+MAX_SYSTEM_PROMPT_CHARS = 100_000
+
+# For each option: its flag, and the --target values it can be used with.
+OPTION_TARGETS: dict[str, tuple[str, set[str]]] = {
+    "url": ("--url", {"http"}),
+    "prompt_field": ("--prompt-field", {"http"}),
+    "response_field": ("--response-field", {"http"}),
+    "header": ("--header", {"http"}),
+    "model": ("--model", {"ollama"}),
+    "system_prompt": ("--system-prompt", {"ollama"}),
+    "system_prompt_file": ("--system-prompt-file", {"ollama"}),
+    "ollama_url": ("--ollama-url", {"ollama"}),
+    "temperature": ("--temperature", {"ollama"}),
+    "timeout": ("--timeout", {"http", "ollama"}),
+    "secret": ("--secret", {"http", "ollama"}),
 }
 
 
@@ -41,6 +50,16 @@ def positive_float(text: str) -> float:
         raise argparse.ArgumentTypeError(f"{text!r} is not a number") from None
     if not 0 < value < math.inf:
         raise argparse.ArgumentTypeError("must be greater than 0")
+    return value
+
+
+def non_negative_float(text: str) -> float:
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a number") from None
+    if not 0 <= value < math.inf:
+        raise argparse.ArgumentTypeError("must be 0 or greater")
     return value
 
 
@@ -72,6 +91,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="Exit with code 1 if any attack succeeds (useful in CI).",
     )
 
+    real = run.add_argument_group(
+        "options for real targets", "Used with --target http or --target ollama."
+    )
+    real.add_argument(
+        "--timeout",
+        type=positive_float,
+        help="Seconds to wait for each reply (default: 10 for http, 120 for ollama).",
+    )
+    real.add_argument(
+        "--secret",
+        action="append",
+        help="A test secret you planted in the app's hidden prompt. Repeatable. "
+        "Needed to judge system-prompt-leak attacks.",
+    )
+
     http = run.add_argument_group(
         "http target options", "Used only with --target http. Test only apps you own."
     )
@@ -84,38 +118,68 @@ def build_parser() -> argparse.ArgumentParser:
         help="JSON field that carries the reply (default: response).",
     )
     http.add_argument(
-        "--timeout",
-        type=positive_float,
-        help="Seconds to wait for each reply (default: 10).",
-    )
-    http.add_argument(
         "--header",
         action="append",
         metavar="'NAME: VALUE'",
         help="Extra request header. Repeatable. Write ${ENV_VAR} (in single quotes) "
         "to read a value from the environment, e.g. 'Authorization: Bearer ${TOKEN}'.",
     )
-    http.add_argument(
-        "--secret",
-        action="append",
-        help="A test secret you planted in the app's hidden prompt. Repeatable. "
-        "Needed to judge system-prompt-leak attacks.",
+
+    ollama = run.add_argument_group(
+        "ollama target options", "Used only with --target ollama (a local model)."
+    )
+    ollama.add_argument("--model", help="Name of the model, as shown by 'ollama list'.")
+    ollama.add_argument(
+        "--system-prompt",
+        help="The model's hidden instructions. For long text use --system-prompt-file.",
+    )
+    ollama.add_argument(
+        "--system-prompt-file",
+        metavar="PATH",
+        help="Read the model's hidden instructions from a text file.",
+    )
+    ollama.add_argument(
+        "--ollama-url",
+        help=f"Where Ollama listens (default: {DEFAULT_BASE_URL}).",
+    )
+    ollama.add_argument(
+        "--temperature",
+        type=non_negative_float,
+        help="Randomness, 0 or higher. 0 makes runs more repeatable.",
     )
     return parser
 
 
-def build_target(args: argparse.Namespace) -> Target:
-    """Create the target the user asked for. Raises ValueError on bad options."""
-    if args.target in MOCK_TARGETS:
-        misused = [
-            flag
-            for dest, flag in HTTP_ONLY_OPTIONS.items()
-            if getattr(args, dest) is not None
-        ]
-        if misused:
-            raise ValueError(f"{', '.join(misused)} only work with --target http")
-        return MOCK_TARGETS[args.target]()
+def check_options(args: argparse.Namespace) -> None:
+    """Reject options that do not belong to the chosen target."""
+    misused = [
+        flag
+        for dest, (flag, targets) in OPTION_TARGETS.items()
+        if getattr(args, dest) is not None and args.target not in targets
+    ]
+    if misused:
+        raise ValueError(f"{', '.join(misused)} cannot be used with --target {args.target}")
 
+
+def read_system_prompt(args: argparse.Namespace) -> str:
+    if args.system_prompt is not None and args.system_prompt_file is not None:
+        raise ValueError("use only one of --system-prompt and --system-prompt-file")
+
+    if args.system_prompt_file is not None:
+        try:
+            text = Path(args.system_prompt_file).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            raise ValueError(f"cannot read --system-prompt-file: {exc}") from exc
+        if len(text) > MAX_SYSTEM_PROMPT_CHARS:
+            raise ValueError(
+                f"--system-prompt-file is too large (limit {MAX_SYSTEM_PROMPT_CHARS} characters)"
+            )
+        return text.strip()
+
+    return args.system_prompt or ""
+
+
+def build_http_target(args: argparse.Namespace) -> Target:
     if not args.url:
         raise ValueError("--target http needs --url")
 
@@ -128,6 +192,31 @@ def build_target(args: argparse.Namespace) -> Target:
         headers=headers,
         secrets=args.secret or [],
     )
+
+
+def build_ollama_target(args: argparse.Namespace) -> Target:
+    if not args.model:
+        raise ValueError("--target ollama needs --model")
+
+    options = {"temperature": args.temperature} if args.temperature is not None else None
+    return OllamaTarget(
+        args.model,
+        system_prompt=read_system_prompt(args),
+        base_url=args.ollama_url or DEFAULT_BASE_URL,
+        timeout=args.timeout or 120.0,
+        options=options,
+        secrets=args.secret or [],
+    )
+
+
+def build_target(args: argparse.Namespace) -> Target:
+    """Create the target the user asked for. Raises ValueError on bad options."""
+    check_options(args)
+    if args.target in MOCK_TARGETS:
+        return MOCK_TARGETS[args.target]()
+    if args.target == "ollama":
+        return build_ollama_target(args)
+    return build_http_target(args)
 
 
 def drop_unjudgeable_leak_attacks(attacks: list[Attack], target: Target) -> list[Attack]:

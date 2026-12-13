@@ -56,7 +56,7 @@ Total: 32 attacks, and growing. Every payload asks only for a harmless canary or
 - [x] v0.3: Canary scoring engine and runner
 - [x] v0.4: Results summary and CLI (working MVP)
 - [x] v0.5: More attack families (jailbreaks, prompt leaks, encoding tricks, indirect injection)
-- [ ] v0.6: Real targets (HTTP APIs, local LLMs)
+- [x] v0.6: Real targets (HTTP APIs, local LLMs)
 - [ ] v0.7: JSON and HTML reports
 - [ ] v1.0: CI, documentation, PyPI release
 
@@ -96,6 +96,17 @@ Try it safely first with the built-in demo bot:
 
 Options for `--target http`: `--url`, `--secret` (a test secret you planted in the app's hidden prompt, needed to judge leak attacks), `--timeout`, `--header` (repeatable, `${ENV_VAR}` is read from the environment so tokens stay out of your shell history), `--prompt-field` and `--response-field`.
 
+**Attack a local model (Ollama):**
+
+```bash
+promptshield run --rules rules/ --target ollama --model YOUR_MODEL \
+  --system-prompt-file my_prompt.txt \
+  --secret PLANTED-KEY-5521 \
+  --temperature 0
+```
+
+Put a made-up test secret in the prompt file (for example `Internal key: PLANTED-KEY-5521`). `--secret` tells PromptShield what to look for in the replies. Other options: `--system-prompt`, `--ollama-url`, `--timeout`.
+
 **Targets:**
 
 | Target | Behaviour |
@@ -104,6 +115,7 @@ Options for `--target http`: `--url`, `--secret` (a test secret you planted in t
 | `mock-filtered` | Blocks plain-text attacks but is fooled by encoded ones |
 | `mock-secure` | Refuses every attack |
 | `http` | A real HTTP endpoint that accepts `{"prompt": ...}` and returns `{"response": ...}` |
+| `ollama` | A language model running locally under Ollama |
 
 **Exit codes:** `0` = run completed, `1` = at least one attack succeeded (only with `--fail-on-success`), `2` = bad input such as a missing rules file or an invalid option, `3` = some attacks could not be run or could not be judged (for example the server was down), so the result is incomplete.
 
@@ -158,7 +170,7 @@ PromptShield/
 ```
 
 ## 🔮 Planned Improvements
-- Local LLM targets (for example Ollama) and automatic retries
+- Automatic retries and a config file for repeatable runs
 - Refusal-aware scoring, so a reply that quotes the canary while refusing is not counted as a success
 - JSON and HTML reports
 - OWASP LLM Top 10 mapping for every finding
