@@ -118,7 +118,7 @@ def test_an_unknown_model_exits_with_code_3(fake_ollama, capsys):
     )
     captured = capsys.readouterr()
     assert code == 3
-    assert "Errors (not judged): 5" in captured.out
+    assert "Errors (could not run): 5" in captured.out
     assert "not found" in captured.err
 
 

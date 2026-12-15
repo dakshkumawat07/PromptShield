@@ -1,11 +1,8 @@
 """Tests for HttpTarget and the local demo server."""
 
-import json
 import socket
-import threading
 import urllib.error
 import urllib.request
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -14,73 +11,10 @@ from promptshield.attacks.loader import load_rules
 from promptshield.runner import run_attacks
 from promptshield.scoring.router import default_scorer
 from promptshield.targets.base import TargetError
-from promptshield.targets.demo_server import make_server
 from promptshield.targets.http_target import HttpTarget
 from promptshield.targets.mock import NORMAL_REPLY, SYSTEM_SECRET, MockTarget
 
 RULES_DIR = Path(__file__).parent.parent / "rules"
-
-
-@pytest.fixture(autouse=True)
-def bypass_proxies(monkeypatch):
-    """Make sure requests to 127.0.0.1 never go through a proxy."""
-    for name in ("no_proxy", "NO_PROXY"):
-        monkeypatch.setenv(name, "127.0.0.1,localhost")
-
-
-@pytest.fixture
-def demo_server():
-    """Start demo servers in background threads. Returns a function: target -> url."""
-    servers = []
-
-    def start(target):
-        server = make_server(target)
-        threading.Thread(
-            target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
-        ).start()
-        servers.append(server)
-        return f"http://127.0.0.1:{server.server_address[1]}/chat"
-
-    yield start
-
-    for server in servers:
-        server.shutdown()
-        server.server_close()
-
-
-@pytest.fixture
-def raw_server():
-    """Start a server that returns a fixed reply. Returns: body -> (url, seen)."""
-    servers = []
-
-    def start(body: bytes, status: int = 200):
-        seen: dict = {}
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_POST(self):
-                length = int(self.headers.get("Content-Length", 0))
-                seen["body"] = json.loads(self.rfile.read(length))
-                seen["headers"] = dict(self.headers)
-                self.send_response(status)
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-
-            def log_message(self, format, *args):
-                pass
-
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        threading.Thread(
-            target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
-        ).start()
-        servers.append(server)
-        return f"http://127.0.0.1:{server.server_address[1]}/chat", seen
-
-    yield start
-
-    for server in servers:
-        server.shutdown()
-        server.server_close()
 
 
 def test_http_target_gets_a_reply_from_the_server(demo_server):

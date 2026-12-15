@@ -106,4 +106,4 @@ def test_format_summary_contains_the_key_numbers():
     text = format_summary(summarize(findings))
     assert "prompt_injection: 5/5 (100%)" in text
     assert "high: 2/2 (100%)" in text
-    assert "Errors (not judged): 0" in text
+    assert "Errors (could not run): 0" in text

@@ -66,7 +66,7 @@ def test_a_dead_server_exits_with_code_3(capsys):
     code = run_http(unused_url(), INJECTION, "--timeout", "1")
     captured = capsys.readouterr()
     assert code == 3
-    assert "Errors (not judged): 5" in captured.out
+    assert "Errors (could not run): 5" in captured.out
     assert "[ERROR] PI-001" in captured.out
     assert "could not be run" in captured.err
 

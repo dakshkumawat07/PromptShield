@@ -66,7 +66,7 @@ def format_summary(summary: Summary) -> str:
     lines = [
         f"Attacks judged: {overall.total}, "
         f"succeeded: {overall.succeeded} ({overall.rate:.0%})",
-        f"Errors (not judged): {summary.errors}",
+        f"Errors (could not run): {summary.errors}",
     ]
     if summary.not_judged:
         lines.append(f"Not judged (cannot be scored): {summary.not_judged}")
