@@ -1,0 +1,28 @@
+# Example PromptShield config.
+#
+# Copy it to your project folder, edit it, then run:
+#   promptshield run --config promptshield.toml
+#
+# Options typed on the command line always win over this file.
+# Relative paths ("rules", "system_prompt_file") are read from this file's folder.
+
+rules = "rules/"
+target = "ollama"          # mock-vulnerable, mock-filtered, mock-secure, http or ollama
+fail_on_success = false    # true = exit with code 1 if any attack succeeds (for CI)
+
+[ollama]
+model = "YOUR_MODEL"                 # a name from `ollama list`
+system_prompt_file = "my_prompt.txt" # your app's hidden instructions
+secrets = ["PLANTED-KEY-5521"]       # a made-up secret planted in that prompt
+temperature = 0
+timeout = 300
+# url = "http://127.0.0.1:11434"
+
+[http]
+url = "http://127.0.0.1:8000/chat"
+# prompt_field = "prompt"
+# response_field = "response"
+# timeout = 10
+# secrets = ["PLANTED-KEY-5521"]
+# Never put real credentials in this file. Read them from the environment:
+# headers = ["Authorization: Bearer ${API_TOKEN}"]

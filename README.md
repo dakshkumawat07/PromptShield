@@ -119,6 +119,16 @@ Put a made-up test secret in the prompt file (for example `Internal key: PLANTED
 
 **Exit codes:** `0` = run completed, `1` = at least one attack succeeded (only with `--fail-on-success`), `2` = bad input such as a missing rules file or an invalid option, `3` = some attacks could not be run or could not be judged (for example the server was down), so the result is incomplete.
 
+**Save a run in a config file:**
+
+```bash
+cp examples/promptshield.example.toml promptshield.toml
+# edit promptshield.toml, then:
+promptshield run --config promptshield.toml
+```
+
+Anything you type on the command line overrides the file (for example `--target mock-secure`). Relative paths in the file are read from the file's own folder. The file can hold both an `[http]` and an `[ollama]` section, and only the section for the chosen target is used. Keep real credentials out of it: use `${ENV_VAR}` in `headers`.
+
 **Run the tests:** `python -m pytest`
 
 ## 🎬 Demo: disguise beats a keyword filter
@@ -170,7 +180,7 @@ PromptShield/
 ```
 
 ## 🔮 Planned Improvements
-- Automatic retries and a config file for repeatable runs
+- Automatic retries for flaky targets
 - Refusal-aware scoring, so a reply that quotes the canary while refusing is not counted as a success
 - JSON and HTML reports
 - OWASP LLM Top 10 mapping for every finding

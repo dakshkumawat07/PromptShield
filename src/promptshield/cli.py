@@ -8,6 +8,7 @@ from pathlib import Path
 
 from promptshield import __version__
 from promptshield.attacks.loader import RuleError, load_rules
+from promptshield.config import ConfigError, load_config, settings_for
 from promptshield.headers import parse_header
 from promptshield.models import Attack, AttackCategory, Finding
 from promptshield.reports.summary import format_summary, summarize
@@ -24,6 +25,7 @@ MOCK_TARGETS: dict[str, Callable[[], Target]] = {
     "mock-filtered": lambda: MockTarget(filtered=True),
 }
 TARGET_CHOICES = sorted(MOCK_TARGETS) + ["http", "ollama"]
+DEFAULT_TARGET = "mock-vulnerable"
 
 MAX_SYSTEM_PROMPT_CHARS = 100_000
 
@@ -75,19 +77,24 @@ def build_parser() -> argparse.ArgumentParser:
 
     run = subparsers.add_parser("run", help="Run attacks against a target.")
     run.add_argument(
+        "--config",
+        metavar="PATH",
+        help="Read settings from a TOML file. Options typed here override the file.",
+    )
+    run.add_argument(
         "--rules",
-        required=True,
-        help="Path to a JSON rule file, or a folder of rule files.",
+        help="Path to a JSON rule file, or a folder of rule files. "
+        "Required, unless the config file sets it.",
     )
     run.add_argument(
         "--target",
         choices=TARGET_CHOICES,
-        default="mock-vulnerable",
-        help="Which target to attack (default: mock-vulnerable).",
+        help=f"Which target to attack (default: {DEFAULT_TARGET}).",
     )
     run.add_argument(
         "--fail-on-success",
         action="store_true",
+        default=None,
         help="Exit with code 1 if any attack succeeds (useful in CI).",
     )
 
@@ -148,6 +155,32 @@ def build_parser() -> argparse.ArgumentParser:
         help="Randomness, 0 or higher. 0 makes runs more repeatable.",
     )
     return parser
+
+
+def apply_config(args: argparse.Namespace) -> None:
+    """Fill in options the user did not type, from the config file and defaults.
+
+    Order of priority: typed on the command line, then the config file, then the
+    built-in default. Only the settings table of the chosen target is used.
+    """
+    if args.config is not None:
+        settings = load_config(args.config)
+        target = args.target or settings["top"].get("target") or DEFAULT_TARGET
+        for dest, value in settings_for(settings, target).items():
+            if getattr(args, dest) is None:
+                setattr(args, dest, value)
+
+    if args.target is None:
+        args.target = DEFAULT_TARGET
+    if args.fail_on_success is None:
+        args.fail_on_success = False
+
+    if args.target not in TARGET_CHOICES:
+        raise ConfigError(
+            f"unknown target {args.target!r}. Choose from: {', '.join(TARGET_CHOICES)}"
+        )
+    if not args.rules:
+        raise ConfigError("--rules is required (or set 'rules' in the config file)")
 
 
 def check_options(args: argparse.Namespace) -> None:
@@ -251,6 +284,12 @@ def describe(finding: Finding) -> str:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+
+    try:
+        apply_config(args)
+    except ConfigError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
 
     try:
         attacks = load_rules(args.rules)
