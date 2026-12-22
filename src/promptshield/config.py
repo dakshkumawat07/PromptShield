@@ -6,6 +6,8 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+from promptshield.targets.transport import MAX_RETRIES
+
 MAX_CONFIG_BYTES = 1_000_000
 
 
@@ -24,6 +26,7 @@ HTTP_TABLE = {
     "prompt_field": ("str", "prompt_field"),
     "response_field": ("str", "response_field"),
     "timeout": ("positive", "timeout"),
+    "retries": ("retries", "retries"),
     "headers": ("strlist", "header"),
     "secrets": ("strlist", "secret"),
 }
@@ -34,6 +37,7 @@ OLLAMA_TABLE = {
     "url": ("str", "ollama_url"),
     "temperature": ("non_negative", "temperature"),
     "timeout": ("positive", "timeout"),
+    "retries": ("retries", "retries"),
     "secrets": ("strlist", "secret"),
 }
 TABLES = {"http": HTTP_TABLE, "ollama": OLLAMA_TABLE}
@@ -72,6 +76,13 @@ def _convert(kind: str, value: Any, where: str, base: Path) -> Any:
         if kind == "non_negative" and number < 0:
             raise ConfigError(f"{where} must be 0 or greater")
         return number
+
+    if kind == "retries":
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ConfigError(f"{where} must be a whole number")
+        if not 0 <= value <= MAX_RETRIES:
+            raise ConfigError(f"{where} must be between 0 and {MAX_RETRIES}")
+        return value
 
     if kind == "strlist":
         if not isinstance(value, list) or not all(isinstance(i, str) for i in value):

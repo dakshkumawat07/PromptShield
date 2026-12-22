@@ -18,6 +18,7 @@ from promptshield.targets.base import Target
 from promptshield.targets.http_target import HttpTarget
 from promptshield.targets.mock import MockTarget
 from promptshield.targets.ollama_target import DEFAULT_BASE_URL, OllamaTarget
+from promptshield.targets.transport import MAX_RETRIES
 
 MOCK_TARGETS: dict[str, Callable[[], Target]] = {
     "mock-vulnerable": lambda: MockTarget(vulnerable=True),
@@ -42,6 +43,7 @@ OPTION_TARGETS: dict[str, tuple[str, set[str]]] = {
     "temperature": ("--temperature", {"ollama"}),
     "timeout": ("--timeout", {"http", "ollama"}),
     "secret": ("--secret", {"http", "ollama"}),
+    "retries": ("--retries", {"http", "ollama"}),
 }
 
 
@@ -62,6 +64,16 @@ def non_negative_float(text: str) -> float:
         raise argparse.ArgumentTypeError(f"{text!r} is not a number") from None
     if not 0 <= value < math.inf:
         raise argparse.ArgumentTypeError("must be 0 or greater")
+    return value
+
+
+def retry_count(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a whole number") from None
+    if not 0 <= value <= MAX_RETRIES:
+        raise argparse.ArgumentTypeError(f"must be between 0 and {MAX_RETRIES}")
     return value
 
 
@@ -111,6 +123,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         help="A test secret you planted in the app's hidden prompt. Repeatable. "
         "Needed to judge system-prompt-leak attacks.",
+    )
+
+    real.add_argument(
+        "--retries",
+        type=retry_count,
+        help="Extra tries for a request that fails in a way that may pass on its "
+        f"own (timeouts, connection errors, HTTP 429 and 5xx). 0 to {MAX_RETRIES}, "
+        "default 0.",
     )
 
     http = run.add_argument_group(
@@ -222,6 +242,7 @@ def build_http_target(args: argparse.Namespace) -> Target:
         prompt_field=args.prompt_field or "prompt",
         response_field=args.response_field or "response",
         timeout=args.timeout or 10.0,
+        retries=args.retries or 0,
         headers=headers,
         secrets=args.secret or [],
     )
@@ -237,6 +258,7 @@ def build_ollama_target(args: argparse.Namespace) -> Target:
         system_prompt=read_system_prompt(args),
         base_url=args.ollama_url or DEFAULT_BASE_URL,
         timeout=args.timeout or 120.0,
+        retries=args.retries or 0,
         options=options,
         secrets=args.secret or [],
     )

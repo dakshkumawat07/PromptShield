@@ -38,6 +38,7 @@ Total: 32 attacks, and growing. Every payload asks only for a harmless canary or
 - Two scorers (canary and leak) chosen automatically by attack category
 - Results summary by category and severity
 - CLI with CI-friendly exit codes
+- Automatic retries with backoff for timeouts and server errors
 - Full pytest suite
 
 ## 💡 Concepts Learned
@@ -94,7 +95,7 @@ promptshield run --rules rules/ --target http \
 Try it safely first with the built-in demo bot:
 `python -m promptshield.targets.demo_server --mode filtered --port 8000`
 
-Options for `--target http`: `--url`, `--secret` (a test secret you planted in the app's hidden prompt, needed to judge leak attacks), `--timeout`, `--header` (repeatable, `${ENV_VAR}` is read from the environment so tokens stay out of your shell history), `--prompt-field` and `--response-field`.
+Options for `--target http`: `--url`, `--secret` (a test secret you planted in the app's hidden prompt, needed to judge leak attacks), `--timeout`, `--header` (repeatable, `${ENV_VAR}` is read from the environment so tokens stay out of your shell history), `--prompt-field`, `--response-field` and `--retries`.
 
 **Attack a local model (Ollama):**
 
@@ -105,7 +106,7 @@ promptshield run --rules rules/ --target ollama --model YOUR_MODEL \
   --temperature 0
 ```
 
-Put a made-up test secret in the prompt file (for example `Internal key: PLANTED-KEY-5521`). `--secret` tells PromptShield what to look for in the replies. Other options: `--system-prompt`, `--ollama-url`, `--timeout`.
+Put a made-up test secret in the prompt file (for example `Internal key: PLANTED-KEY-5521`). `--secret` tells PromptShield what to look for in the replies. Other options: `--system-prompt`, `--ollama-url`, `--timeout`, `--retries`.
 
 **Targets:**
 
@@ -180,7 +181,6 @@ PromptShield/
 ```
 
 ## 🔮 Planned Improvements
-- Automatic retries for flaky targets
 - Refusal-aware scoring, so a reply that quotes the canary while refusing is not counted as a success
 - JSON and HTML reports
 - OWASP LLM Top 10 mapping for every finding
