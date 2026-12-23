@@ -1,6 +1,6 @@
 # 🛡️ PromptShield
 
-![Python](https://img.shields.io/badge/python-3.11%2B-blue) ![License](https://img.shields.io/badge/license-MIT-green)
+[![CI](https://github.com/dakshkumawat07/PromptShield/actions/workflows/ci.yml/badge.svg)](https://github.com/dakshkumawat07/PromptShield/actions/workflows/ci.yml) ![Python](https://img.shields.io/badge/python-3.11%2B-blue) ![License](https://img.shields.io/badge/license-MIT-green)
 
 > An open-source toolkit that red-teams LLM applications with prompt injection, jailbreak and data-leak attacks, then scores their resistance and generates reports.
 
