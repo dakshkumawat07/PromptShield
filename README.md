@@ -132,6 +132,8 @@ Anything you type on the command line overrides the file (for example `--target 
 
 **Run the tests:** `python -m pytest`
 
+**Check the code with the linter:** `python -m ruff check .`
+
 ## 🎬 Demo: disguise beats a keyword filter
 Plain attacks against the filtered bot are all blocked:
 
