@@ -15,7 +15,7 @@ dependencies = []
 where = ["src"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.17,<0.18"]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.17,<0.18"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -36,4 +36,17 @@ select = [
     "I",   # import sorting
     "B",   # bugbear: likely bugs and risky patterns
     "UP",  # pyupgrade: outdated syntax
+]
+
+[tool.coverage.run]
+source = ["promptshield"]
+branch = true
+omit = ["*/__main__.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 90
+exclude_also = [
+    "if __name__ == .__main__.:",
 ]
