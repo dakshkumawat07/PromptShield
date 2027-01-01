@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   lint:
-    name: lint (ruff)
+    name: lint (ruff, mypy)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -33,6 +33,9 @@ jobs:
 
       - name: Check the code with ruff
         run: python -m ruff check .
+
+      - name: Check the types with mypy
+        run: python -m mypy
 
   test:
     name: tests (Python ${{ matrix.python-version }})

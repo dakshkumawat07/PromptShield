@@ -43,7 +43,7 @@ OLLAMA_TABLE = {
 TABLES = {"http": HTTP_TABLE, "ollama": OLLAMA_TABLE}
 
 
-def _check_keys(table: dict, allowed: set[str], where: str) -> None:
+def _check_keys(table: dict[str, Any], allowed: set[str], where: str) -> None:
     for key in table:
         if key not in allowed:
             hint = difflib.get_close_matches(key, sorted(allowed), n=1)

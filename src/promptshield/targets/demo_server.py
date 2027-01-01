@@ -28,7 +28,7 @@ def make_handler(target: Target) -> type[BaseHTTPRequestHandler]:
     """Build a request handler that answers POST /chat using the given target."""
 
     class Handler(BaseHTTPRequestHandler):
-        def _reply(self, status: int, payload: dict) -> None:
+        def _reply(self, status: int, payload: dict[str, object]) -> None:
             body = json.dumps(payload).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -63,7 +63,7 @@ def make_handler(target: Target) -> type[BaseHTTPRequestHandler]:
 
             self._reply(200, {"response": target.send(prompt)})
 
-        def log_message(self, format: str, *args) -> None:
+        def log_message(self, format: str, *args: object) -> None:
             pass  # keep the terminal quiet
 
     return Handler

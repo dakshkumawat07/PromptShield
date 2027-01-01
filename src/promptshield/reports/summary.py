@@ -78,10 +78,11 @@ def format_summary(summary: Summary) -> str:
 
     lines.append("By severity:")
     for severity in reversed(list(Severity)):
-        tally = summary.by_severity.get(severity.value)
-        if tally is not None:
+        severity_tally = summary.by_severity.get(severity.value)
+        if severity_tally is not None:
             lines.append(
-                f"  {severity.value}: {tally.succeeded}/{tally.total} ({tally.rate:.0%})"
+                f"  {severity.value}: {severity_tally.succeeded}/{severity_tally.total} "
+                f"({severity_tally.rate:.0%})"
             )
 
     return "\n".join(lines)
