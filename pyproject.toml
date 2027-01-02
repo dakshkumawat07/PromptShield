@@ -36,6 +36,7 @@ select = [
     "I",   # import sorting
     "B",   # bugbear: likely bugs and risky patterns
     "UP",  # pyupgrade: outdated syntax
+    "S",   # bandit: security-focused checks
 ]
 
 [tool.coverage.run]
@@ -55,3 +56,12 @@ exclude_also = [
 python_version = "3.11"
 files = ["src"]
 strict = true
+
+[tool.ruff.lint.per-file-ignores]
+# Tests may use assert, fake secrets and plain urlopen calls.
+"tests/**" = [
+    "S101",  # assert is how pytest checks things
+    "S105",  # fake secrets such as PLANTED-KEY-5521
+    "S106",  # fake secrets passed as arguments
+    "S310",  # urlopen against our own local test servers
+]

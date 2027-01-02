@@ -80,7 +80,13 @@ def _post_once(
     name: str,
 ) -> Any:
     """Send one request. Failures that may pass by themselves raise TransientError."""
-    request = urllib.request.Request(
+    # post_json() can be called directly, so the scheme is checked here, right
+    # before any request is built. Only http and https get through.
+    if urlsplit(url).scheme not in ("http", "https"):
+        raise TargetError(f"{name}: only http and https URLs are allowed")
+
+    # S310 is answered by the scheme check above.
+    request = urllib.request.Request(  # noqa: S310
         url,
         data=json.dumps(payload).encode("utf-8"),
         headers=dict(headers),
@@ -89,7 +95,8 @@ def _post_once(
     timeout_message = f"{name} timed out after {timeout}s"
 
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        # S310 is answered by the scheme check at the top of this function.
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
             raw = response.read(MAX_RESPONSE_BYTES + 1)
     except urllib.error.HTTPError as exc:
         message = f"{name} answered with HTTP {exc.code}{_error_detail(exc)}"
